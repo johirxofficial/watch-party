@@ -1,4 +1,5 @@
-// রুম, ইউজার, প্লেব্যাক স্টেট ও চ্যাট ম্যানেজমেন্ট (in-memory + JSON ফাইলে সেভ)
+// Room, users, playback state, chat messages and uploads management
+// In-memory state + JSON persistence (data/rooms.json) + uploads directory.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -6,15 +7,17 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, "..", "data");
+export const ROOT_DIR = path.resolve(__dirname, "..");
+export const DATA_DIR = path.join(ROOT_DIR, "data");
 const DATA_FILE = path.join(DATA_DIR, "rooms.json");
+export const UPLOADS_DIR = path.join(ROOT_DIR, "uploads");
 
 export const MAX_MESSAGES = 200;
-const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // ২৪ ঘণ্টা খালি পড়ে থাকলে মুছে যাবে
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // O, 0, I, 1 বাদ (বিভ্রান্তি এড়াতে)
+export const ROOM_TTL_MS = Math.max(1, Number(process.env.ROOM_TTL_HOURS) || 24) * 60 * 60 * 1000;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no O/0/I/1 to avoid confusion
 export const COLORS = [
   "#f472b6", "#60a5fa", "#34d399", "#fbbf24", "#a78bfa",
-  "#fb7185", "#22d3ee", "#f97316", "#4ade80", "#e879f9",
+  "#fb7185", "#22d3ee", "#fb923c", "#4ade80", "#e879f9",
 ];
 
 /** @type {Map<string, any>} */
@@ -46,22 +49,65 @@ export function generateCode() {
   return crypto.randomBytes(4).toString("hex").toUpperCase();
 }
 
+// ---------- Upload folder helpers ----------
+
+export function roomUploadsDir(code) {
+  return path.join(UPLOADS_DIR, normalizeCode(code));
+}
+
+export function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function ensureRoomUploadsDir(code) {
+  return ensureDir(roomUploadsDir(code));
+}
+
+export function removeRoomUploads(code) {
+  try {
+    fs.rmSync(roomUploadsDir(code), { recursive: true, force: true });
+  } catch (e) {
+    console.error("[watch-party] could not remove uploads for room", code, e.message);
+  }
+}
+
+/** Delete upload folders whose room no longer exists (after restart/prune). */
+export function reconcileUploads() {
+  try {
+    if (!fs.existsSync(UPLOADS_DIR)) return;
+    for (const entry of fs.readdirSync(UPLOADS_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (!rooms.has(normalizeCode(entry.name))) {
+        fs.rmSync(path.join(UPLOADS_DIR, entry.name), { recursive: true, force: true });
+      }
+    }
+  } catch (e) {
+    console.error("[watch-party] uploads reconcile failed:", e.message);
+  }
+}
+
+// ---------- Rooms ----------
+
 export function createRoom({ password } = {}) {
   const code = generateCode();
+  const now = Date.now();
   const room = {
     code,
-    createdAt: Date.now(),
-    lastActivity: Date.now(),
+    createdAt: now,
+    lastActivity: now,
     passwordHash: password ? hashPassword(code, password) : null,
     movie: null,
-    playback: { isPlaying: false, currentTime: 0, playbackRate: 1, updatedAt: Date.now() },
+    subtitles: [],
+    playback: { isPlaying: false, currentTime: 0, playbackRate: 1, updatedAt: now },
     hostId: null,
-    controlMode: "everyone", // ডিফল্ট: সবাই play/pause/seek করতে পারবে
+    controlMode: "everyone", // default: everyone can play/pause/seek
     users: new Map(),
+    tokens: new Map(), // member token -> { socketId, userId } (never persisted)
     messages: [],
   };
   rooms.set(code, room);
-  saveRoomsSoon();
+  saveRoomsNow();
   return room;
 }
 
@@ -87,11 +133,14 @@ export function roomSnapshot(room) {
   return {
     code: room.code,
     movie: room.movie,
+    subtitles: room.subtitles || [],
     playback: playbackPayload(room),
     controlMode: room.controlMode,
     hostId: room.hostId,
     users: usersList(room),
     messages: room.messages,
+    expiresAt: (room.lastActivity || Date.now()) + ROOM_TTL_MS,
+    ttlHours: Math.round(ROOM_TTL_MS / 3600000),
   };
 }
 
@@ -118,6 +167,29 @@ export function touchRoom(room) {
   saveRoomsSoon();
 }
 
+// ---------- Member tokens (for REST uploads) ----------
+
+export function issueMemberToken(room, socketId, userId) {
+  if (!room.tokens) room.tokens = new Map();
+  const token = crypto.randomBytes(24).toString("hex");
+  room.tokens.set(token, { socketId, userId });
+  return token;
+}
+
+export function memberFromToken(room, token) {
+  if (!room?.tokens || !token) return null;
+  return room.tokens.get(String(token)) || null;
+}
+
+export function revokeTokensForSocket(room, socketId) {
+  if (!room?.tokens) return;
+  for (const [token, info] of room.tokens) {
+    if (info.socketId === socketId) room.tokens.delete(token);
+  }
+}
+
+// ---------- Persistence ----------
+
 function serializeRoom(room) {
   return {
     code: room.code,
@@ -125,6 +197,7 @@ function serializeRoom(room) {
     lastActivity: room.lastActivity,
     passwordHash: room.passwordHash,
     movie: room.movie,
+    subtitles: room.subtitles || [],
     playback: room.playback,
     controlMode: room.controlMode,
     messages: room.messages,
@@ -136,13 +209,22 @@ function persistNow() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const out = {};
     for (const room of rooms.values()) {
-      // শুধু meaningful রুম সেভ করি (মুভি বা মেসেজ আছে)
-      if (room.movie || room.messages.length > 0) out[room.code] = serializeRoom(room);
+      if (room.movie || room.subtitles?.length || room.messages.length > 0) {
+        out[room.code] = serializeRoom(room);
+      }
     }
     fs.writeFileSync(DATA_FILE, JSON.stringify(out), "utf8");
   } catch (e) {
-    console.error("[watch-party] rooms সেভ করা যায়নি:", e.message);
+    console.error("[watch-party] could not save rooms:", e.message);
   }
+}
+
+export function saveRoomsNow() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  persistNow();
 }
 
 export function saveRoomsSoon() {
@@ -166,6 +248,7 @@ export function loadRooms() {
         lastActivity: r.lastActivity || Date.now(),
         passwordHash: r.passwordHash || null,
         movie: r.movie || null,
+        subtitles: Array.isArray(r.subtitles) ? r.subtitles : [],
         playback: {
           isPlaying: false,
           currentTime: Number(r.playback?.currentTime) || 0,
@@ -175,23 +258,40 @@ export function loadRooms() {
         hostId: null,
         controlMode: r.controlMode === "host-only" ? "host-only" : "everyone",
         users: new Map(),
+        tokens: new Map(),
         messages: Array.isArray(r.messages) ? r.messages.slice(-MAX_MESSAGES) : [],
       });
     }
-    console.log(`[watch-party] ${rooms.size} টি পুরনো রুম লোড হয়েছে`);
+    console.log(`[watch-party] loaded ${rooms.size} saved room(s)`);
   } catch (e) {
-    console.error("[watch-party] rooms লোড করা যায়নি:", e.message);
+    console.error("[watch-party] could not load rooms:", e.message);
   }
+  pruneOldRooms();
+  reconcileUploads();
 }
 
-export function pruneOldRooms() {
-  const now = Date.now();
+/**
+ * Delete rooms (and their uploaded files) that have been inactive for 24h (ROOM_TTL_MS)
+ * and have no connected users. Returns the list of removed room codes.
+ */
+export function pruneOldRooms(now = Date.now()) {
+  const removed = [];
   for (const [code, room] of rooms) {
-    if (room.users.size === 0 && now - room.lastActivity > ROOM_TTL_MS) {
+    const inactive = room.users.size === 0 && now - (room.lastActivity || 0) > ROOM_TTL_MS;
+    if (inactive) {
       rooms.delete(code);
+      removeRoomUploads(code);
+      removed.push(code);
     }
   }
-  saveRoomsSoon();
+  if (removed.length) {
+    persistNow();
+    console.log(`[watch-party] pruned ${removed.length} inactive room(s) after ${Math.round(ROOM_TTL_MS / 3600000)}h: ${removed.join(", ")}`);
+  }
+  return removed;
 }
 
-setInterval(pruneOldRooms, 60 * 60 * 1000).unref?.();
+/** Next expiry time (ms epoch) for a room — used for UI display. */
+export function roomExpiresAt(room) {
+  return (room.lastActivity || Date.now()) + ROOM_TTL_MS;
+}

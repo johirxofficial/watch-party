@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 
 const API_PORT = process.env.PORT || 3001;
 
-// ডেভ মোডে Vite (5173) থেকে /api ও /socket.io রিকোয়েস্ট ব্যাকএন্ড (3001) এ পাঠানো হয়।
+// In dev mode, Vite (5173) proxies /api and /socket.io requests to the backend (3001).
 export default defineConfig({
   plugins: [react()],
   server: {

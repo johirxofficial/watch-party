@@ -1,9 +1,9 @@
 {
   "name": "watch-party",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Watch Party – Google Drive-এর পাবলিক মুভি একসাথে দেখুন (সিঙ্ক প্লেয়ার + চ্যাট)",
+  "description": "WatchParty – watch YouTube, Google Drive, direct video links, HLS streams and local uploads together in sync with live chat and reactions.",
   "engines": {
     "node": ">=18"
   },
@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "hls.js": "^1.7.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",

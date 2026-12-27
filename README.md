@@ -1,174 +1,333 @@
-# 🎬 Watch Party
+# WatchParty
 
-আপনার **Google Drive-এ থাকা পাবলিক মুভি/ভিডিও** বন্ধু, টিম বা প্রিয় মানুষের সাথে **একসাথে দেখার** ওয়েব অ্যাপ —
-সিঙ্ক প্লে/পজ/সিক, লাইভ চ্যাট, ইমোজি রিঅ্যাকশন, রুম কোড ও পাসওয়ার্ড সাপোর্টসহ।
-সবকিছু আপনার নিজের কম্পিউটারে লোকালি চলে; ভিডিও সরাসরি Google Drive থেকে স্ট্রিম হয় (এই অ্যাপে কিছু আপলোড/জমা থাকে না)।
+**Watch videos together, perfectly in sync.** WatchParty is a self-hosted watch-party web app:
+create a room, share the invite link, and enjoy YouTube videos, public Google Drive files, direct
+MP4/WebM links, HLS streams or videos uploaded straight from your device — with synchronised
+playback, live chat, message reactions and floating emoji for everyone in the room.
 
----
-
-## ✨ ফিচার
-
-- 🔄 **সিঙ্ক প্লেব্যাক** — কেউ প্লে/পজ/সিক করলে সবার প্লেয়ার একসাথে মিলে যায় (প্রতি ২ সেকেন্ডে অটো-ড্রিফট কারেকশন + ম্যানুয়াল "Sync now")
-- 🎛️ **কন্ট্রোল মোড** — ডিফল্টে **সবাই** প্লে/পজ/সিক/স্পিড বদলাতে পারে; হোস্ট চাইলে "শুধু হোস্ট" মোডও চালু করতে পারে
-- 💬 **লাইভ চ্যাট** — রুমে ঢোকা/ছাড়ার সিস্টেম মেসেজসহ; শেষ ২০০ মেসেজ সেভ থাকে
-- 😍 **রিঅ্যাকশন** — ভিডিওর ওপর ভাসমান ইমোজি (👍 ❤️ 😂 😮 😭 🔥 🎉 👏), আর যেকোনো মেসেজে ইমোজি রিঅ্যাকশন (টগল)
-- 🔗 **রুম কোড / ইনভাইট লিংক** — `/room/ABC123` লিংক শেয়ার করলেই অন্যরা ঢুকতে পারবে; চাইলে পাসওয়ার্ড
-- 👑 **হোস্ট সিস্টেম** — প্রথম প্রবেশকারী হোস্ট; হোস্ট চলে গেলে স্বয়ংক্রিয়ভাবে পরের জন হোস্ট হয়; ইচ্ছেমতো হোস্ট ট্রান্সফার
-- 🎞️ **মুভি বদলানো** — যেকোনো সময় নতুন Drive লিংক/ID দিয়ে মুভি পরিবর্তন (সবাই একসাথে নতুন মুভিতে)
-- 🎬 **প্লেয়ার কন্ট্রোল** — সিক বার (buffered অংশসহ), ভলিউম/মিউট, স্পিড (0.5x–2x), ফুলস্ক্রিন, কীবোর্ড শর্টকাট, নেটিভ সাইজ/থাম্বনেইল
-- 📱 **রেসপন্সিভ** — মোবাইলে চ্যাট সাইড-ড্রয়ার হয়ে যায়
-- ⚡ **Google Drive স্ট্রিমিং প্রক্সি** — `Range` সাপোর্টসহ (ভিডিও seek কাজ করে), বড় ফাইলের virus-scan কনফার্ম ফর্ম অটো পার করে
+Everything runs on your own machine. Rooms (and any videos or subtitles uploaded to them) are
+automatically deleted after **24 hours without activity**.
 
 ---
 
-## 🚀 দ্রুত শুরু (লোকালি)
+## Features
 
-প্রয়োজন: **Node.js 18+** (আমাদের ল্যাপটপে v22) এবং ইন্টারনেট (Google Drive থেকে ভিডিও আনতে)।
+- **Synchronised playback** — play, pause, seek or change speed and every player follows in real
+  time, with automatic drift correction and a manual "Sync now" button.
+- **Five kinds of video sources**
+  - YouTube (watch links, `youtu.be`, Shorts, embeds, live links)
+  - Public Google Drive files (links or bare file IDs, proxied with `Range` support for seeking)
+  - Direct video links (`.mp4`, `.webm`, `.mov`, … — web pages are rejected automatically)
+  - HLS live streams (`.m3u8`, played with hls.js or natively where supported)
+  - **Local video uploads** from your phone or computer, with a progress bar and cancel button
+- **Subtitles** — upload `.srt` or `.vtt` files (SRT is converted to WebVTT automatically); multiple
+  tracks are supported, the CC button toggles them per viewer, and tracks can be removed by anyone
+  allowed to control the room.
+- **Control modes** — by default *everyone* can play, pause, seek, change the video, upload and
+  manage subtitles; the host can switch the room to **host-only** mode at any time.
+- **Host system** — the first person in the room is the host; if the host leaves, the next member
+  is promoted automatically; the host can also transfer the role.
+- **Live chat** — join/leave system messages, the last 200 messages are kept, and any message can
+  be reacted to with an emoji (click again to remove it).
+- **Floating reactions** — send 👍 ❤️ 😂 😮 😭 🔥 🎉 👏 and watch them float over the player with
+  your name attached.
+- **Always-visible player controls** — custom control bar below the video with SVG icons: play/pause,
+  seek bar with buffered progress, volume/mute, playback speed (0.5×–2×), subtitles, fullscreen,
+  and keyboard shortcuts.
+- **Local uploads** — any video/audio file in a browser-friendly format, up to 4 GB by default.
+- **Modern, responsive design** — dark cinema theme with English-only UI, SVG icon set, glass cards
+  and a chat drawer on mobile.
+- **24-hour auto-delete** — inactive empty rooms, their chat history and all uploaded files are
+  removed automatically.
+
+---
+
+## Quick start
+
+Requirements: **Node.js 18+** (tested on Node 22) and an internet connection for remote sources.
 
 ```bash
-cd "/home/desktop/Documents/Default Project/watch-party"
-
-npm install        # একবারই (ইতিমধ্যে করা আছে)
-
-npm run build      # ফ্রন্টএন্ড প্রোডাকশন বিল্ড বানায় (dist/)
-npm start          # http://localhost:3001 এ সব চালু হয়
+cd watch-party
+npm install        # first time only
+npm run build      # builds the frontend into dist/
+npm start          # starts everything on http://localhost:3001
 ```
 
-ব্রাউজারে খুলুন: **http://localhost:3001**
+Open **http://localhost:3001** in your browser.
 
-> **ডেভ মোড** (কোড এডিট করার সময় হট-রিলোডসহ): `npm run dev`
-> — ব্যাকএন্ড `http://localhost:3001`, ফ্রন্টএন্ড `http://localhost:5173` (Vite) — ব্রাউজারে **5173** পোর্ট খুলুন।
-> `.env.example` দেখে চাইলে `PORT`/`HOST` বদলাতে পারেন (`.env` ফাইল বানিয়ে)।
+> **Dev mode** (with hot reload while editing): `npm run dev` — backend on `http://localhost:3001`,
+> frontend on `http://localhost:5173` (Vite proxies `/api` and `/socket.io`). Open port **5173**.
+
+### Environment variables (optional)
+
+Copy `.env.example` to `.env` and adjust if needed (the server loads environment variables from the
+shell; in dev mode Vite reads `PORT` from the environment as well):
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3001` | Server port |
+| `HOST` | `0.0.0.0` | Bind address (`0.0.0.0` lets devices on your LAN connect) |
+| `ROOM_TTL_HOURS` | `24` | Hours of inactivity before an empty room (and its uploads) is deleted (minimum 1) |
+| `MAX_UPLOAD_MB` | `4096` | Maximum size of a single uploaded video in MB |
 
 ---
 
-## 🎮 কীভাবে ব্যবহার করবেন
+## How to use
 
-1. **http://localhost:3001** খুলুন → "আপনার নাম" দিন।
-2. **"মুভির Google Drive লিংক বা ফাইল ID"** ফিল্ডে আপনার পাবলিক ভিডিওর লিংক (যেমন `https://drive.google.com/file/d/FILE_ID/view`) বা শুধু ফাইল ID পেস্ট করুন।
-   চাইলে রুম পাসওয়ার্ড দিন → **"রুম তৈরি করুন"**।
-3. রুম পেজ খুলবে। উপরে **"🔗 ইনভাইট লিংক কপি"** বাটনে ক্লিক করে লিংকটা বন্ধুকে পাঠান (লিংকটি কপি না করে রুম কোডও বলতে পারেন)।
-4. বন্ধু লিংক খুলে নিজের নাম লিখে **"রুমে প্রবেশ করুন"** চাপলেই একই রুমে ঢুকে যাবে।
-5. হোস্ট **"মুভি লোড করুন"**-এ লিংক বসালে সবার প্লেয়ারে মুভি চালু হবে। যেকোনো একজন ▶ চাপলেই সবার প্লেয়ারে একসাথে চলতে শুরু করবে।
-6. দেখতে দেখতে চ্যাট করুন, ইমোজিতে ক্লিক করে ভিডিওর ওপর ভাসমান রিঅ্যাকশন পাঠান, মেসেজের `😊+` চেপে মেসেজে রিঅ্যাকশন দিন।
+1. Open **http://localhost:3001**, enter your name.
+2. Optionally paste a video link (YouTube, Google Drive, direct MP4/WebM, HLS `.m3u8`) and set a
+   room password, then click **Create room**. You can also create an empty room and add the video
+   later.
+3. On the room page, click **Copy invite link** (or share the room code) and send it to your
+   friends. The host shares the screen or a local video file to watch together.
+4. Friends open the link, enter their name (and password if set) and join the same room.
+5. Anyone allowed to control the room can play/pause/seek or change the video. Use the **Change
+   video** button to switch sources:
+   - **Paste a link** — YouTube, Google Drive, direct video URL or HLS stream
+   - **Upload video** — pick or drag & drop a local video file
+   - **Subtitles** — add `.srt`/`.vtt` subtitle tracks or remove existing ones
+6. Chat while watching, click the quick emoji buttons to float reactions over the player, or hover
+   a message and click the reaction button to add an emoji to it.
 
-### কীবোর্ড শর্টকাট
+### Keyboard shortcuts
 
-| কী | কাজ |
+| Key | Action |
 |---|---|
-| `Space` | প্লে / পজ |
-| `←` / `→` | ৫ সেকেন্ড পেছনে / সামনে |
-| `F` | ফুলস্ক্রিন |
-| `M` | মিউট |
+| `Space` or `K` | Play / pause |
+| `←` / `→` | Seek 5 seconds back / forward |
+| `F` | Fullscreen |
+| `M` | Mute / unmute |
+
+Shortcuts are ignored while typing in the chat box or a form field.
 
 ---
 
-## 🌐 রিমোট বন্ধুর সাথে (ইন্টারনেট দিয়ে)
+## Watching with remote friends
 
-### ক) একই ওয়াইফাইতে থাকলে
-সার্ভার চালু করলে টার্মিনালে একটা **LAN URL** দেখাবে, যেমন: `http://172.16.155.22:3001`
-— একই ওয়াইফাইয়ের অন্যরা এই লিংকে ঢুকতে পারবে (রুম পেজে "ইনভাইট লিংক" কপি করলে সেই LAN-অ্যাড্রেসই থাকবে; তবে `localhost` লিংক কপি হয়ে গেলে হাত দিয়ে `localhost`-এর জায়গায় LAN IP বসিয়ে দিতে হবে)।
+### Same Wi-Fi / LAN
 
-### খ) দূরের বন্ধু / girlfriend-এর সাথে (যেকোনো ইন্টারনেট থেকে)
-আপনার ল্যাপটপে `cloudflared` ইনস্টল আছে। **অন্য একটা টার্মিনালে** চালান:
+When the server starts it prints a **LAN URL** such as `http://172.16.155.22:3001`. Anyone on the
+same network can open it. Note that the invite link copies the host name you are browsing with —
+if you copied a `localhost` link, replace `localhost` with the LAN IP before sending it.
+
+### Over the internet (Cloudflare Tunnel)
+
+If `cloudflared` is installed, run in **another terminal** while the server is running:
 
 ```bash
 npm run tunnel
-# অথবা সরাসরি:
+# or directly:
 cloudflared tunnel --url http://localhost:3001
 ```
 
-কিছুক্ষণ পর টার্মিনালে এমন একটা লিংক দেখাবে:
-`https://xxxxxxxx-xxxx.trycloudflare.com`
+Cloudflare prints a public URL like `https://xxxxxxxx-xxxx.trycloudflare.com`. Send friends the
+tunnel URL followed by the room path, e.g. `https://xxxxxxxx-xxxx.trycloudflare.com/room/ABC123`.
+The tunnel only works while that terminal stays open. `ngrok http 3001` works the same way.
 
-এটি আপনার লোকাল সার্ভারের পাবলিক ঠিকানা — এই লিংকটাই বন্ধুকে পাঠান (টার্মিনাল যতক্ষণ খোলা থাকবে ততক্ষণই কাজ করবে; বন্ধ করলে লিংক মরে যাবে)।
-রুম পেজে "ইনভাইট লিংক কপি" চাপলে যে লিংকটা কপি হবে সেটা `localhost`-এর হতে পারে — তাই টানেলের লিংকটার শেষে `/room/রুমকোড` জুড়ে পাঠান, যেমন:
-`https://xxxxxxxx-xxxx.trycloudflare.com/room/ABC123`
-
-> `ngrok http 3001` দিয়েও একই কাজ করা যায়। টানেল লিংক জানা যে কেউ রুম কোড+পাসওয়ার্ড ছাড়া ঢুকতে পারবে না, তবে রুম পাসওয়ার্ড দিলে বাড়তি নিরাপত্তা থাকে।
-
----
-
-## 📁 Google Drive মুভির শর্ত
-
-- ফাইলটি অবশ্যই **"Anyone with the link"** (লিংক জানা যেকোনো ব্যক্তি দেখতে পারবে) শেয়ার করা থাকতে হবে। প্রাইভেট/সীমাবদ্ধ ফাইলে কাজ করবে না (403/404 এরর দেবে)।
-- **ভিডিও ফাইলের লিংক** দিন (ফোল্ডারের লিংক নয়)। Drive লিংক যেকোনো ফরম্যাটে চলবে: `drive.google.com/file/d/ID/view`, `drive.google.com/open?id=ID`, `drive.google.com/uc?id=ID`, অথবা শুধু `ID`।
-- **MP4 (H.264 + AAC)** সব ব্রাউজারে সবচেয়ে ভালো চলে। `.webm`-ও ভালো; `.mkv`, `.avi`, `.mov` ব্রাউজার-নির্ভর (কিছু চলবে না)।
-- Google Drive কোনো CDN নয় — খুব জনপ্রিয় ফাইলে Google কোটা লিমিট দিলে সাময়িকভাবে 502 আসতে পারে; "আবার চেষ্টা করুন" চাপলে ঠিক হয়ে যায়।
-- **কপিরাইট:** শুধু নিজের বা শেয়ার করার অনুমতি আছে এমন কনটেন্ট ব্যবহার করুন। সর্বজনীনভাবে কপিরাইটেড মুভি ছড়ানো আইনি ঝুঁকি আছে।
+> Anyone who knows the tunnel URL still needs the room code (and password, if set) to join. Set a
+> room password when exposing the app to the public internet. On the free Cloudflare quick tunnel
+> the URL changes every time you restart it.
 
 ---
 
-## 🛠️ টেকনোলজি ও ফাইল স্ট্রাকচার
+## Video source requirements
 
-- **ফ্রন্টএন্ড:** React 18 + Vite + React Router (`src/`)
-- **ব্যাকএন্ড:** Node.js + Express + Socket.IO (`server/`)
-- **ডেটা:** `data/rooms.json` (রুম, মুভি তথ্য, শেষ ২০০ চ্যাট মেসেজ — ২৪ ঘণ্টা খালি পড়ে থাকলে অটো মুছে যায়)
-- **স্ট্রিমিং:** আপনার পুরনো `google-drive-api` প্রজেক্টের লজিক থেকে পোর্ট করা (`server/drive.js`), তবে Vercel serverless-এর ৬০ সেকেন্ড সীমা এখানে নেই — পার্সিস্টেন্ট Node সার্ভার থেকে সরাসরি স্ট্রিম হয়।
+### YouTube
+Paste any common YouTube link (`youtube.com/watch?v=…`, `youtu.be/…`, `/shorts/…`, `/embed/…`,
+`/live/…`). Playback uses the official YouTube IFrame player; custom subtitle tracks are not applied
+to YouTube videos (use YouTube's own captions). The title and thumbnail are fetched via YouTube's
+public oEmbed endpoint on a best-effort basis.
+
+### Google Drive
+- The file must be shared as **"Anyone with the link"** — private/restricted files return 403/404.
+- Use a **file** link, not a folder link. Any of these formats work:
+  `drive.google.com/file/d/ID/view`, `drive.google.com/open?id=ID`, `drive.google.com/uc?id=ID`,
+  or just the file `ID`.
+- **MP4 (H.264 + AAC)** plays in every browser; `.webm` works well; `.mkv`, `.avi`, `.mov` depend
+  on the browser.
+- Google Drive is not a CDN — popular files may hit quota limits and temporarily return 502; try
+  again a bit later. Large files trigger Drive's virus-scan confirmation page, which the server
+  handles automatically.
+
+### Direct links & HLS
+- Any URL that serves a video file directly works (`.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`, `.ogg`,
+  `.ts`, `.mpg`, `.mpeg`, `.mkv`, `.avi`, `.3gp`, `.wmv`, `.flv`). The server performs a quick
+  `HEAD` check to verify the link points to a video and rejects ordinary web pages.
+- HLS playlists (`.m3u8`) are supported through hls.js (or natively on Safari/iOS). DASH (`.mpd`)
+  is recognised but browser support is limited.
+- Direct links must be publicly reachable without login. Links that require cookies or referer
+  headers may fail.
+
+### Local video uploads
+- Allowed extensions: `mp4, webm, mkv, mov, m4v, ogv, ogg, avi, ts, 3gp, mpg, mpeg, wmv, flv`
+  (the browser must be able to decode the codec — MP4/H.264 or WebM are the safest).
+- Maximum size: `MAX_UPLOAD_MB` (default **4096 MB = 4 GB**).
+- Files are streamed to disk under `uploads/<ROOMCODE>/up_<id>/video.<ext>` and served back with
+  HTTP `Range` support so seeking works.
+- Only the person uploading needs to stay connected during the upload; the file starts playing
+  for everyone as soon as it finishes.
+- Uploading a new video (or changing to a link) **deletes the previous uploaded video and all
+  subtitle files** of that room.
+- In **host-only** mode only the host can upload; in **everyone** mode any member can.
+
+### Subtitles
+- Accepted formats: `.srt` and `.vtt`, up to **2 MB** each. SRT timestamps are converted to
+  WebVTT automatically.
+- Files are stored as WebVTT under `uploads/<ROOMCODE>/subs/sub_<id>.vtt`.
+- Multiple subtitle tracks are supported; the CC button on the player switches/selects the active
+  track for **you only** (it is not synced with other viewers).
+- Subtitle files are removed when the video changes, when the room is deleted, or when someone
+  removes the track from the Subtitles tab.
+- Custom subtitle tracks are not applied to YouTube videos.
+
+---
+
+## 24-hour auto-delete
+
+- Each room stores `lastActivity`, updated on joins, leaves, chat, playback changes and uploads.
+- A room that has **no connected members** and has been inactive for more than `ROOM_TTL_HOURS`
+  (default 24 h) is deleted together with:
+  - its chat history and metadata in `data/rooms.json`
+  - every uploaded video and subtitle file in `uploads/<ROOMCODE>/`
+- Cleanup runs when the server starts and then **every 5 minutes**.
+- Orphaned folders in `uploads/` that don't belong to any known room are removed on startup.
+- Rooms with someone currently connected are never pruned; the timer effectively starts once the
+  room becomes empty again.
+- The room page displays when the room will expire ("Deleted 24h after last activity").
+
+---
+
+## Tech stack & structure
+
+- **Frontend:** React 18 + Vite 6 + React Router (`src/`)
+- **Backend:** Node.js + Express 4 + Socket.IO 4 (`server/`), plain ESM JavaScript
+- **Data:** `data/rooms.json` (rooms, movies, subtitles, playback state, last 200 chat messages)
+- **Uploads:** `uploads/<ROOMCODE>/…` (served with Range support, never exposed statically)
+- **Streaming:** Google Drive proxying logic ported from the `google-drive-api` project
+  (`server/drive.js`); unlike serverless, there is no 60-second limit — files stream directly.
 
 ```text
 watch-party/
 ├── server/
-│   ├── index.js          Express API + Socket.IO (রুম, সিঙ্ক, চ্যাট) + dist/ সার্ভ করা
-│   ├── rooms.js          রুম/ইউজার/মেসেজ স্টেট ও data/rooms.json সেভ
-│   └── drive.js          Drive লিংক পার্সিং, info, Range-সহ স্ট্রিমিং, confirm-form হ্যান্ডলিং
+│   ├── index.js          Express API + Socket.IO + uploads + static dist/ serving
+│   ├── rooms.js          Room/member/message state, tokens, 24h pruning, rooms.json persistence
+│   ├── sources.js        Source resolution (YouTube/Drive/direct/HLS) + subtitle conversion
+│   └── drive.js          Drive link parsing, metadata, Range streaming, confirm-form handling
 ├── src/
-│   ├── pages/Home.jsx    হোম: রুম তৈরি / জয়েন
-│   ├── pages/Room.jsx    রুম: সকেট, সিঙ্ক, মেম্বার, হোস্ট, টোস্ট, সাইডবার
-│   ├── components/Player.jsx   কাস্টম ভিডিও প্লেয়ার + সিঙ্ক ইঞ্জিন + ভাসমান রিঅ্যাকশন
-│   ├── components/Chat.jsx     চ্যাট, মেসেজ রিঅ্যাকশন, কুইক ইমোজি
-│   ├── lib/format.js     সময়/ইউজারআইডি/কপি হেল্পার
-│   ├── socket.js         socket.io-client
-│   ├── App.jsx, main.jsx, styles.css
-├── scripts/smoke-test.mjs  অটোমেটেড ব্যাকএন্ড টেস্ট (২৯টি চেক)
+│   ├── pages/Home.jsx    Landing page: create / join a room
+│   ├── pages/Room.jsx    Room page: socket wiring, members, host controls, picker, toasts
+│   ├── components/
+│   │   ├── Player.jsx    Native / HLS / YouTube player, sync engine, controls, subtitles, reactions
+│   │   ├── MediaPicker.jsx  Modal: paste link / upload video / manage subtitles
+│   │   ├── Chat.jsx      Chat, message reactions, quick floating emoji
+│   │   └── Icons.jsx     SVG icon set
+│   ├── lib/format.js     Time / byte / clipboard helpers
+│   ├── socket.js         socket.io-client instance
+│   └── App.jsx, main.jsx, styles.css
+├── scripts/smoke-test.mjs  Automated backend smoke test
 ├── index.html, vite.config.js, package.json
 ├── .env.example, .gitignore
 └── README.md
 ```
 
-### REST API
+---
 
-| মেথড ও রুট | কাজ |
+## REST API
+
+| Method & route | Description |
 |---|---|
-| `GET /api/health` | সার্ভার অবস্থা |
-| `POST /api/rooms` | নতুন রুম (`{ password?, movieUrl? }`) → `{ ok, data: { code, movie } }` |
-| `GET /api/rooms/:code` | রুম আছে কিনা, পাসওয়ার্ড আছে কিনা, মুভির নাম |
-| `GET /api/drive/info?url=...` | Drive ফাইলের মেটাডেটা (নাম, সাইজ, MIME, থাম্বনেইল) |
-| `GET /api/drive/stream?url=...` | ভিডিও স্ট্রিম (`Range` হেডার সাপোর্টসহ, `206 Partial Content`) |
+| `GET /api/health` | Server status, version, room count, TTL and upload limit |
+| `POST /api/rooms` | Create a room: `{ password?, movieUrl? }` → `{ ok, data: { code, movie } }` |
+| `GET /api/rooms/:code` | Room summary before joining: exists, `hasPassword`, online count, movie name |
+| `GET /api/drive/info?url=…` | Google Drive metadata (name, size, MIME, thumbnail) |
+| `GET /api/drive/stream?url=…` | Google Drive stream (`Range` supported, `206 Partial Content`) |
+| `POST /api/upload/video?room=CODE&name=FILE` | Upload a local video (raw request body, header `x-member-token`). Returns `{ ok, data: { movie } }` and broadcasts `movie:changed` |
+| `POST /api/upload/subtitle?room=CODE&name=FILE` | Upload `.srt`/`.vtt` (raw body ≤ 2 MB, header `x-member-token`). Returns `{ ok, data: { subtitle, subtitles } }` and broadcasts `subtitles:updated` |
+| `GET /api/uploads/:room/:folder/:file` | Serve an uploaded video or converted subtitle with `Range` support |
 
-### Socket.IO ইভেন্ট (সংক্ষেপে)
-
-- ক্লায়েন্ট → সার্ভার: `room:join`, `room:leave`, `player:play`, `player:pause`, `player:seek`, `player:rate`, `sync:request`, `user:buffering`, `control:mode`, `host:transfer`, `movie:change`, `chat:send`, `chat:react`, `reaction:send`
-- সার্ভার → ক্লায়েন্ট: `sync:state`, `users:updated`, `chat:new`, `chat:reaction`, `reaction:new`, `movie:changed`, `room:error`
-- সিঙ্কের হিসাব: সার্ভার রাখে `{ isPlaying, currentTime, playbackRate, updatedAt, serverTime }`; ক্লায়েন্ট হিসাব করে
-  `target = currentTime + (serverTime - updatedAt)/1000 × playbackRate` (প্লে চলাকালীন) — নতুন/রিকানেক্ট করা সদস্যও তাই সঠিক জায়গায় ঢোকে।
+All errors use `{ ok: false, error: { code, message } }`. Uploads require the member token returned
+by `room:join` (`you.token`), membership in the room, and host permission when the room is in
+`host-only` mode.
 
 ---
 
-## ✅ টেস্ট
+## Socket.IO events
+
+**Client → server**
+
+- `room:join` `{ code, name, password?, userId }` → ack `{ ok, you: { id, name, color, isHost, token }, state }`
+- `room:leave`
+- `player:play` / `player:pause` / `player:seek` / `player:rate` — `{ time }` / `{ rate }`
+- `sync:request` — asks the server to re-broadcast fresh sync state
+- `user:buffering` `{ buffering }`
+- `control:mode` `{ mode: "everyone" | "host-only" }` (host only)
+- `host:transfer` `{ userId }` (host only)
+- `movie:change` `{ url }` → resolves YouTube / Drive / direct / HLS links
+- `subtitle:remove` `{ id }`
+- `chat:send` `{ text }`
+- `chat:react` `{ messageId, emoji }`
+- `reaction:send` `{ emoji }`
+
+**Server → client**
+
+- `sync:state` `{ isPlaying, currentTime, playbackRate, updatedAt, serverTime }`
+- `users:updated` `{ users, hostId, controlMode }`
+- `chat:new`, `chat:reaction`, `reaction:new`
+- `movie:changed` `{ movie, playback, subtitles }`
+- `subtitles:updated` `{ subtitles }`
+- `room:error` `{ message }`
+
+**How sync works:** the server stores `{ isPlaying, currentTime, playbackRate, updatedAt }` and
+sends `serverTime` with each update. Clients compute
+`target = currentTime + ((serverTime - updatedAt) + localElapsed) / 1000 × playbackRate`
+while playing, and correct drift when it exceeds ~0.75 s (native/HLS) or ~1.2 s (YouTube). Late
+joiners and reconnecting members therefore land at the right position automatically.
+
+Allowed reaction emojis: `👍 ❤️ 😂 😮 😭 🔥 🎉 👏`.
+
+---
+
+## Tests
 
 ```bash
 npm run smoke
 ```
 
-সার্ভার বন্ধ থাকলে স্ক্রিপ্ট নিজেই সার্ভার চালু করে, দুইটি ক্লায়েন্ট দিয়ে পরীক্ষা করে:
-Drive info ও Range স্ট্রিম (206), রুম তৈরি ও পাসওয়ার্ড, জয়েন/হোস্ট, প্লে/সিক/স্পিড/পজ সিঙ্ক, চ্যাট, মেসেজ ও ভাসমান রিঅ্যাকশন, মুভি সেট/ফোল্ডার রিজেকশন, host-only মোড, হোস্ট ট্রান্সফার — শেষে ফলাফল প্রিন্ট করে।
-(বর্তমানে **২৯টি চেক পাস**। Drive-এর নমুনা ফাইলটি ইন্টারনেটে না পৌঁছালে সেই অংশগুলো স্কিপ হয়ে বাকিটা টেস্ট হয়।)
+The smoke test covers 13 areas (about 106 checks): health & static build, Google Drive proxy with
+Range requests, room creation & passwords, joining & host assignment, playback sync, chat &
+reactions, all video sources (YouTube, direct MP4, HLS, Drive, invalid links), local video uploads
+with auth/Range/replacement cleanup, subtitle upload & SRT→VTT conversion, host-only permissions,
+host transfer & buffering, host auto-promotion on disconnect, and 24h auto-delete.
+
+- If the server isn't running, the script starts one automatically on port 3001 (or `BASE_URL`).
+- The auto-delete test runs in an **isolated temp copy** of `server/` with a patched 1.5 s TTL, so
+  it never touches real data.
+- The test creates extra rooms/uploads on the target server; delete `data/rooms.json` and `uploads/`
+  afterwards if you want a clean slate.
 
 ---
 
-## ⚠️ সীমাবদ্ধতা ও ট্রাবলশুটিং
+## Limitations & troubleshooting
 
-- **"ভিডিওটি লোড করা যায়নি"** — ফাইল পাবলিক কিনা, লিংক ফাইল ID-র কিনা (ফোল্ডার নয়), আর ব্রাউজার-সাপোর্টেড ফরম্যাট (MP4) কিনা দেখুন।
-- **"ক্লিক করে শুরু করুন"** ওভারলে — ব্রাউজারের অটোপ্লে নীতি; একবার ক্লিক করলেই সাউন্ডসহ প্লে হবে ও সিঙ্ক মিলে যাবে।
-- **মুভি সেট করতে না পারা** — শুধু হোস্ট/অনুমতিপ্রাপ্ত সদস্য পারবে; everyone মোডেও Drive-এর লিংক ভুল হলে error toast আসবে।
-- **সার্ভার রিস্টার্ট করলে** — রুম, মুভি আর চ্যাট `data/rooms.json` থেকে ফিরে আসে; তবে প্লেব্যাক পজিশন ০ থেকে শুরু হয় (ডিফল্টে paused).
-- **একাধিক ডিভাইসে একই রুম** — একাধিক ট্যাব/ব্রাউজার একসাথে একই রুমে ঢুকলে আলাদা সদস্য হিসেবে দেখাবে।
-- **পাসওয়ার্ড** — রুমের পাসওয়ার্ড হ্যাশ করে রাখা হয়; তবে এটি হালকা ক্যাজুয়াল সুরক্ষা, ব্যাংক-লেভেল অথেন্টিকেশন নয়। পাবলিক ইন্টারনেটে টানেল খুলে দিলে সচেতন থাকুন।
-- **ভিডিও ফাইল কখনো এই অ্যাপের ভেতর দিয়ে সেভ হয় না** — শুধু স্ট্রিম হয়।
+- **"Could not load video"** — make sure the file is public, the link points to a file (not a
+  folder), and the browser supports the format (MP4/H.264 is the safest).
+- **"Click to join playback" overlay** — browser autoplay policy; one click starts playback with
+  sound at the room's current position.
+- **Cannot change the video** — you may be in host-only mode; ask the host, or use the host
+  control-mode selector in the top bar.
+- **After a server restart** — rooms, videos, subtitles and chat are restored from
+  `data/rooms.json`; playback starts paused at the saved position (if it was playing, state is
+  preserved as paused).
+- **Same room in multiple tabs** — each tab is treated as a separate member.
+- **Password protection** is a light salted hash — fine for casual use, not bank-grade auth.
+  Set a password when exposing the app publicly.
+- **Uploaded files are stored on disk** — make sure there is enough free space under `uploads/`.
+- **Large YouTube/Drive content** is subject to those platforms' own availability and quotas.
 
 ---
 
-## 📌 ভবিষ্যতে যা যোগ করা সহজ
+## Copyright
 
-ভয়েস চ্যাট (WebRTC), সাবটাইটেল (`.vtt`), মুভি কিউ/প্লেলিস্ট, "সবাই প্রস্তুত?" রুম লক, Emoji পিকার প্রসারণ, রুম লিস্ট/অ্যাডমিন প্যানেল, অথবা VPS/Cloudflare Workers-এ হোস্ট করে সবার জন্য স্থায়ী লিংক।
+Only watch content you own or have permission to share. Streaming or re-distributing copyrighted
+movies without authorisation may be illegal in your country. WatchParty does not host any content
+except the files you choose to upload to your own server.

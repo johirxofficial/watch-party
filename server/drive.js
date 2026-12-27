@@ -1,5 +1,5 @@
-// Google Drive পাবলিক ফাইলের তথ্য ও স্ট্রিমিং লজিক
-// (google-drive-api প্রজেক্টের src/drive.ts থেকে পোর্ট করা, Vercel ছাড়া পার্সিস্টেন্ট Node সার্ভারের জন্য)
+// Google Drive public file metadata & streaming logic
+// (ported from src/drive.ts of the google-drive-api project for a persistent Node server without Vercel)
 
 const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -47,7 +47,7 @@ export function mimeOf(name, fallback) {
 }
 
 /**
- * Google Drive লিংক বা শুধু ID থেকে { id, hint, native, resourcekey, input } বের করে।
+ * Extracts { id, hint, native, resourcekey, input } from a Google Drive link or a bare file ID.
  */
 export function parseInput(raw) {
   const input = String(raw || "").trim();
@@ -177,7 +177,7 @@ function decodeHtml(s) {
     .trim();
 }
 
-/** পাবলিক ফোল্ডারের embedded view HTML থেকে নাম ও এন্ট্রি বের করে। */
+/** Extracts the folder name and entries from the embedded view HTML of a public folder. */
 export async function embeddedFolder(id) {
   const { status, text } = await fetchText(
     `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(id)}#list`
@@ -248,7 +248,7 @@ async function probeDownload(p) {
 }
 
 /**
- * ফাইল/ফোল্ডারের মেটাডেটা (GOOGLE_API_KEY ছাড়া পাবলিক পদ্ধতিতে)।
+ * File/folder metadata (fetched publicly, without a GOOGLE_API_KEY).
  */
 export async function getInfo(p) {
   const emb = await embeddedFolder(p.id).catch(() => null);
@@ -274,13 +274,13 @@ export async function getInfo(p) {
     }
     if (probe && probe.status === 404) {
       throw new DriveError(
-        "ফাইল পাওয়া যায়নি, ডিলিট হয়েছে, অথবা পাবলিকভাবে শেয়ার করা নেই। Drive-এ 'Anyone with the link' শেয়ারিং দিন।",
+        "File not found, deleted, or not shared publicly. In Google Drive, set sharing to 'Anyone with the link'.",
         404
       );
     }
     if (probe && (probe.status === 401 || probe.status === 403)) {
       throw new DriveError(
-        "ফাইলটি প্রাইভেট বা ডাউনলোড সীমাবদ্ধ। শুধু পাবলিক (anyone with the link) ফাইল কাজ করে।",
+        "This file is private or downloads are restricted. Only public files ('Anyone with the link') work.",
         403
       );
     }
@@ -289,15 +289,15 @@ export async function getInfo(p) {
     return baseItem(p, { name: emb.title, is_folder: false, source: "public-embedded" });
   }
   throw new DriveError(
-    "ফাইল পাওয়া যায়নি, ডিলিট হয়েছে, অথবা পাবলিকভাবে শেয়ার করা নেই। Drive-এ 'Anyone with the link' শেয়ারিং দিন।",
+    "File not found, deleted, or not shared publicly. In Google Drive, set sharing to 'Anyone with the link'.",
     404
   );
 }
 
 /**
- * Google Drive থেকে ডাউনলোড/স্ট্রিম Response আনে।
- * বড় ফাইলে এলে virus-scan কনফার্ম ফর্মও অটো সাবমিট করে।
- * Range হেডার থাকলে ফরওয়ার্ড করে (ভিডিও seek-এর জন্য জরুরি)।
+ * Fetches a download/stream Response from Google Drive.
+ * Automatically submits the virus-scan confirmation form for large files when needed.
+ * Forwards the Range header when present (important for video seeking).
  */
 export async function fetchDownload(p, format, range, extraHeaders) {
   const headers = { "user-agent": UA, ...(extraHeaders || {}) };
@@ -325,18 +325,18 @@ export async function fetchDownload(p, format, range, extraHeaders) {
       if (!ct2.includes("text/html")) return r;
       await r.text().catch(() => "");
       throw new DriveError(
-        "Google একটি কনফার্মেশন পেজ দিয়েছে যা সম্পন্ন করা যায়নি। ফাইলটি হয়তো কোটা-লিমিটেড বা সীমাবদ্ধ।",
+        "Google returned a confirmation page we could not complete. The file may be rate-limited or restricted.",
         502
       );
     }
     if (/sign in|request access|you need access/i.test(html)) {
-      throw new DriveError("ফাইলটি প্রাইভেট। শুধু পাবলিক (anyone with the link) ফাইল কাজ করে।", 403);
+      throw new DriveError("This file is private. Only public files ('Anyone with the link') work.", 403);
     }
     if (r.status === 404 || /not found/i.test(html)) {
-      throw new DriveError("ফাইল পাওয়া যায়নি, ডিলিট হয়েছে, অথবা পাবলিকভাবে শেয়ার করা নেই।", 404);
+      throw new DriveError("File not found, deleted, or not shared publicly.", 404);
     }
     throw new DriveError(
-      "Google ফাইলটি ফেরত দেয়নি। এটি কোটা-লিমিটেড, সীমাবদ্ধ, অথবা ফোল্ডার লিংক হতে পারে।",
+      "Google did not return the file. It may be rate-limited, restricted, or a folder link.",
       502
     );
   }
@@ -344,27 +344,27 @@ export async function fetchDownload(p, format, range, extraHeaders) {
 }
 
 /**
- * Watch Party-র জন্য Drive লিংক/ID যাচাই করে মুভি অবজেক্ট বানায়।
+ * Validates a Drive link/ID and builds the movie object for WatchParty.
  */
 export async function resolveMovie(raw) {
   const input = String(raw || "").trim();
-  if (!input) throw new DriveError("Google Drive ভিডিও লিংক বা ফাইল ID দিন।", 400);
+  if (!input) throw new DriveError("Paste a Google Drive video link or file ID.", 400);
   const p = parseInput(input);
-  if (!p) throw new DriveError("সঠিক Google Drive লিংক বা ফাইল ID দিন।", 400);
+  if (!p) throw new DriveError("Enter a valid Google Drive link or file ID.", 400);
   if (p.hint === "folder") {
-    throw new DriveError("এটি ফোল্ডারের লিংক। ভিডিও ফাইলের লিংক দিন (file/d/... বা শুধু ফাইল ID)।", 400);
+    throw new DriveError("That is a folder link. Paste the video file link (file/d/... or the file ID).", 400);
   }
   const info = await getInfo(p);
   if (info.is_folder) {
-    throw new DriveError("এটি ফোল্ডার। ভিডিও ফাইলের লিংক দিন (file/d/... বা শুধু ফাইল ID)।", 400);
+    throw new DriveError("That is a folder. Paste the video file link (file/d/... or the file ID).", 400);
   }
   const mime = String(info.mime_type || "").toLowerCase();
   const looksVideo =
     mime.startsWith("video/") ||
     (info.extension && ["mp4", "webm", "mkv", "mov", "m4v", "ogv", "ogg"].includes(info.extension));
   if (!looksVideo && !info.is_google_native) {
-    // ভিডিও না হলেও ব্লক করি না, কিন্তু ক্লায়েন্টকে জানাই যাতে স্পষ্ট বার্তা দেখাতে পারে।
-    console.warn(`[watch-party] সতর্কতা: "${info.name}" ভিডিও ফাইল নয় (${info.mime_type})`);
+    // Non-video files aren't blocked here, but the client is told so it can show a clear message.
+    console.warn(`[watch-party] note: "${info.name}" is not a video file (${info.mime_type})`);
   }
   return {
     id: info.id,

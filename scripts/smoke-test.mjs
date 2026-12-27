@@ -778,7 +778,12 @@ async function testPruneInIsolation() {
     fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ name: "wp-prune-test", private: true, type: "module" }));
     try {
       fs.symlinkSync(path.join(PROJECT_ROOT, "node_modules"), path.join(tmp, "node_modules"), "dir");
-    } catch {}
+    } catch {
+      // Windows without developer mode: a directory junction needs no special privilege
+      try {
+        fs.symlinkSync(path.join(PROJECT_ROOT, "node_modules"), path.join(tmp, "node_modules"), "junction");
+      } catch {}
+    }
     // Patch the TTL constant in the copied rooms.js only
     const roomsFile = path.join(tmp, "server", "rooms.js");
     const roomsSrc = fs.readFileSync(roomsFile, "utf8");

@@ -7,7 +7,7 @@ import {
   PauseIcon,
   VolumeIcon,
   MaximizeIcon,
-  SparklesIcon,
+  SendIcon,
   SyncIcon,
   YoutubeIcon,
   DriveIcon,
@@ -21,60 +21,77 @@ import {
   LockIcon,
   ClapperIcon,
   GlobeIcon,
-  CheckIcon,
   AlertCircleIcon,
   Spinner,
 } from "../components/Icons.jsx";
+import FilmFrame from "../components/FilmFrame.jsx";
+import { useGlobalPresence, usePresenceHeartbeat } from "../hooks/usePresence.js";
 
 const FEATURES = [
   {
     icon: SyncIcon,
-    title: "Perfectly in sync",
-    text: "Play, pause, seek or change speed — everyone's player follows in real time, with automatic drift correction.",
+    title: "In sync to the frame",
+    text: "Play, pause, seek or change speed and every player in the room follows in real time. Drift is corrected automatically.",
   },
   {
     icon: YoutubeIcon,
-    title: "Bring any video",
-    text: "YouTube links, public Google Drive files, MP4/WebM direct links and HLS (.m3u8) live streams all work.",
+    title: "Any video link",
+    text: "YouTube videos, public Google Drive files, MP4 and WebM links, and HLS live streams all play in the same room.",
   },
   {
     icon: UploadIcon,
     title: "Upload from your device",
-    text: "Drop in a local video straight from your phone or computer and it starts playing for the whole room.",
+    text: "Drop in a video from your computer or phone and it starts for everyone. No third-party host involved.",
   },
   {
     icon: CaptionsIcon,
-    title: "Custom subtitles",
-    text: "Upload .srt or .vtt subtitle files, toggle them on or off, and everyone sees the same captions.",
+    title: "Shared subtitles",
+    text: "Upload .srt or .vtt tracks once. Anyone in the room can switch them on, change the track or turn them off.",
   },
   {
     icon: ChatIcon,
-    title: "Live chat & reactions",
-    text: "Talk during the movie, react to messages, or send floating emojis across the screen at the best moments.",
+    title: "Chat and reactions",
+    text: "A live chat sits beside the player. React to messages or float emoji across everyone's screen at the best moments.",
   },
   {
     icon: ShieldIcon,
-    title: "Private & temporary",
-    text: "Password-protected rooms and no accounts. Rooms, chats and uploads are deleted after 24 hours of inactivity.",
+    title: "Private by default",
+    text: "Add a password to any room. There are no accounts, and rooms, chat and uploads are deleted after 24 hours of inactivity.",
   },
 ];
 
 const STEPS = [
-  { icon: ClapperIcon, title: "Create a room", text: "Give it a name, add a video link if you like, and set an optional password." },
-  { icon: UsersIcon, title: "Invite your people", text: "Share the invite link or room code. Anyone can join from any device — no app needed." },
-  { icon: PlayIcon, title: "Press play together", text: "Chat, react and watch in sync. One person's play button is everyone's play button." },
+  {
+    title: "Create a room",
+    text: "Pick a name, paste a video link if you have one, and set a password if the room should stay private.",
+  },
+  {
+    title: "Share one link",
+    text: "Send the invite link or the short room code. Friends join from a browser on any device, with no app to install.",
+  },
+  {
+    title: "Press play",
+    text: "Playback stays together while chat and reactions run alongside the video. One play button moves everyone.",
+  },
 ];
 
-const SOURCE_PILLS = [
+const SOURCE_ITEMS = [
   { icon: YoutubeIcon, label: "YouTube" },
   { icon: DriveIcon, label: "Google Drive" },
-  { icon: LinkIcon, label: "MP4 / WebM links" },
-  { icon: GlobeIcon, label: "HLS streams" },
+  { icon: LinkIcon, label: "MP4 / WebM" },
+  { icon: GlobeIcon, label: "HLS" },
   { icon: UploadIcon, label: "Device uploads" },
 ];
 
+function plural(n, one, many) {
+  return n === 1 ? one : many;
+}
+
 export default function Home() {
   const navigate = useNavigate();
+  const presence = useGlobalPresence();
+  usePresenceHeartbeat();
+
   const [name, setName] = useState(() => {
     try {
       return localStorage.getItem("wp-name") || "";
@@ -166,131 +183,156 @@ export default function Home() {
     navigate(`/room/${cleanCode}`, { state: { name: cleanName } });
   }
 
+  const onlineNow = presence.ready ? presence.online : null;
+
+  const presenceLine = !presence.ready
+    ? "Checking who's online…"
+    : presence.online === 0
+      ? "No one online right now — open a room and be the first"
+      : `${presence.online} ${plural(presence.online, "person", "people")} online now · ${
+          presence.rooms === 0
+            ? "no live rooms yet"
+            : `${presence.rooms} live ${plural(presence.rooms, "room", "rooms")}`
+        }`;
+
   return (
     <div className="home">
-      <div className="home-glow glow-a" aria-hidden="true" />
-      <div className="home-glow glow-b" aria-hidden="true" />
-
       <header className="site-nav container">
         <a className="brand" href="#top" aria-label="WatchParty home">
-          <Logo size={36} />
-          <span className="brand-name">
-            Watch<span>Party</span>
-          </span>
+          <Logo size={30} />
+          <span className="brand-name">WatchParty</span>
         </a>
         <nav className="nav-links" aria-label="Main navigation">
           <a href="#features">Features</a>
           <a href="#how">How it works</a>
           <a href="#create">Create room</a>
         </nav>
-        <button type="button" className="btn primary small" onClick={() => scrollTo(createSectionRef)}>
-          <PlayIcon size={16} />
-          Start watching
-        </button>
+        <div className="nav-side">
+          <span
+            className={`nav-presence ${onlineNow > 0 ? "is-live" : ""}`}
+            title="People connected to this server right now"
+          >
+            <span className={`dot-live ${onlineNow > 0 ? "" : "is-idle"}`} aria-hidden="true" />
+            <span className="nav-presence-label">{onlineNow === null ? "Connecting" : `${onlineNow} online`}</span>
+          </span>
+          <button type="button" className="btn primary small nav-cta" onClick={() => scrollTo(createSectionRef)}>
+            Start a room
+          </button>
+        </div>
       </header>
 
       <main id="top">
         {/* ---------- Hero ---------- */}
         <section className="hero container">
           <div className="hero-copy">
-            <span className="eyebrow">
-              <SparklesIcon size={15} />
-              Watch together, wherever you are
-            </span>
-            <h1>
-              Movie nights,
+            <p className="live-note" role="status" aria-live="polite">
+              <span className={`dot-live ${onlineNow > 0 ? "" : "is-idle"}`} aria-hidden="true" />
+              {presenceLine}
+            </p>
+            <h1 className="hero-title">
+              Movie night,
               <br />
-              <span className="grad-text">together again.</span>
+              in sync<span className="accent-dot">.</span>
             </h1>
             <p className="hero-sub">
-              Create a room, share one link and watch YouTube, Google Drive, direct video links or your own
-              uploads in perfect sync — with live chat and reactions for everyone.
+              WatchParty keeps everyone on the same frame. Create a room, share one link and watch YouTube, Google
+              Drive, direct video links or your own uploads together, with live chat beside the player.
             </p>
             <div className="hero-actions">
               <button type="button" className="btn primary big" onClick={() => scrollTo(createSectionRef)}>
-                <ClapperIcon size={19} />
+                <ClapperIcon size={18} />
                 Create a room
-                <ArrowRightIcon size={18} />
               </button>
               <button type="button" className="btn ghost big" onClick={() => scrollTo(joinSectionRef)}>
-                <LockIcon size={18} />
                 Join with a code
+                <ArrowRightIcon size={17} />
               </button>
             </div>
             <ul className="hero-points">
-              <li>
-                <CheckIcon size={16} /> No account needed
-              </li>
-              <li>
-                <CheckIcon size={16} /> Works on any device
-              </li>
-              <li>
-                <CheckIcon size={16} /> Auto-deletes after 24h
-              </li>
+              <li>No account needed</li>
+              <li>Works on any device</li>
+              <li>Rooms expire after 24h</li>
             </ul>
           </div>
 
-          {/* Decorative player preview */}
-          <div className="hero-visual" aria-hidden="true">
-            <div className="mock-player">
-              <div className="mock-screen">
-                <div className="mock-poster">
-                  <span className="mock-poster-orb orb-1" />
-                  <span className="mock-poster-orb orb-2" />
-                  <span className="mock-poster-orb orb-3" />
+          {/* Product preview: a room mid-playback */}
+          <div className="hero-preview" aria-hidden="true">
+            <div className="preview-window">
+            <div className="preview-player">
+              <div className="preview-top">
+                <span className="preview-room">
+                  <span className="preview-code">Room K7M2QX</span>
+                </span>
+                <span className="preview-sync">
+                  <SyncIcon size={14} />
+                  In sync
+                </span>
+              </div>
+              <div className="preview-screen">
+                <FilmFrame />
+                <div className="preview-title">
+                  <span className="preview-eyebrow">Now playing</span>
+                  <strong>North of the Lake</strong>
+                  <span className="preview-meta">Short film · 9:10</span>
                 </div>
-                <div className="mock-badge">
-                  <span className="dot-live" /> Live · 4 watching
-                </div>
-                <div className="mock-play">
-                  <PlayIcon size={26} />
-                </div>
-                <div className="mock-reactions">
-                  <span className="mock-float f1">❤️</span>
-                  <span className="mock-float f2">😂</span>
-                  <span className="mock-float f3">🔥</span>
-                </div>
-                <div className="mock-controls">
-                  <div className="mock-progress">
-                    <span style={{ width: "38%" }} />
+                <span className="preview-badge">
+                  <span className={`dot-live ${onlineNow > 0 ? "" : "is-idle"}`} />
+                  {onlineNow === null ? "Live" : onlineNow === 1 ? "1 online" : `${onlineNow} online`}
+                </span>
+                <div className="preview-controls">
+                  <div className="preview-progress">
+                    <span style={{ width: "46%" }} />
                   </div>
-                  <div className="mock-controls-row">
+                  <div className="preview-row">
                     <PauseIcon size={16} />
                     <VolumeIcon size={16} />
-                    <span className="mock-time">12:48 / 1:42:10</span>
-                    <span className="mock-spacer" />
+                    <span className="preview-time">04:12 / 09:10</span>
+                    <span className="spacer" />
                     <CaptionsIcon size={16} />
                     <MaximizeIcon size={16} />
                   </div>
                 </div>
               </div>
-              <div className="mock-chat">
-                <div className="mock-chat-head">
-                  <ChatIcon size={14} /> Live chat
-                </div>
-                <div className="mock-msg">
-                  <span className="mock-avatar a1">M</span>
-                  <div>
-                    <b>Maya</b>
-                    <p>This scene is incredible!</p>
-                  </div>
-                </div>
-                <div className="mock-msg">
-                  <span className="mock-avatar a2">A</span>
-                  <div>
-                    <b>Arif</b>
-                    <p>No way 😂 watch this part</p>
-                    <span className="mock-chip">😂 2</span>
-                  </div>
-                </div>
-                <div className="mock-msg">
-                  <span className="mock-avatar a3">S</span>
-                  <div>
-                    <b>Sam</b>
-                    <p>Synced perfectly on my phone</p>
-                  </div>
+            </div>
+
+            <div className="preview-chat">
+              <div className="preview-chat-head">
+                <span className="preview-chat-title">
+                  <ChatIcon size={15} />
+                  Live chat
+                </span>
+                <span className="preview-online">
+                  <span className={`dot-live ${onlineNow > 0 ? "" : "is-idle"}`} />
+                  {onlineNow === null ? "Live" : `${onlineNow} online`}
+                </span>
+              </div>
+              <div className="preview-msg">
+                <span className="preview-avatar a1">M</span>
+                <div className="preview-msg-body">
+                  <span className="preview-msg-name">Maya</span>
+                  <p className="preview-msg-text">Press play when everyone's ready</p>
                 </div>
               </div>
+              <div className="preview-msg">
+                <span className="preview-avatar a2">A</span>
+                <div className="preview-msg-body">
+                  <span className="preview-msg-name">Arif</span>
+                  <p className="preview-msg-text">Ready. That opening shot is something else</p>
+                  <span className="preview-chip">🔥 2</span>
+                </div>
+              </div>
+              <div className="preview-msg preview-msg-extra">
+                <span className="preview-avatar a3">S</span>
+                <div className="preview-msg-body">
+                  <span className="preview-msg-name">Sam</span>
+                  <p className="preview-msg-text">Synced on my phone, audio is clear</p>
+                </div>
+              </div>
+              <div className="preview-input">
+                <span>Message the room</span>
+                <SendIcon size={14} />
+              </div>
+            </div>
             </div>
           </div>
         </section>
@@ -299,13 +341,8 @@ export default function Home() {
         <section className="action-grid container">
           <form id="create" className="card action-card create-card" onSubmit={handleCreate} ref={createSectionRef}>
             <div className="card-head">
-              <span className="card-icon grad">
-                <ClapperIcon size={22} />
-              </span>
-              <div>
-                <h2>Create a room</h2>
-                <p>Start a watch party and invite others with one link.</p>
-              </div>
+              <h2>Create a room</h2>
+              <p>Start a watch party and invite others with one link.</p>
             </div>
 
             {createError && (
@@ -333,13 +370,13 @@ export default function Home() {
               <input
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                placeholder="YouTube, Google Drive, MP4 / HLS link or Drive ID"
+                placeholder="YouTube, Drive, MP4 or HLS link"
                 autoComplete="off"
                 spellCheck={false}
                 disabled={creating}
               />
               <span className="field-hint">
-                You can also leave this empty and upload a video from your device after entering the room.
+                Leave this empty to choose or upload a video after you enter the room.
               </span>
             </label>
 
@@ -365,14 +402,14 @@ export default function Home() {
                 </>
               ) : (
                 <>
-                  Create room <ArrowRightIcon size={18} />
+                  Create room <ArrowRightIcon size={17} />
                 </>
               )}
             </button>
 
-            <div className="source-pills" aria-label="Supported video sources">
-              {SOURCE_PILLS.map(({ icon: Icon, label }) => (
-                <span className="source-pill" key={label}>
+            <div className="source-list" aria-label="Supported video sources">
+              {SOURCE_ITEMS.map(({ icon: Icon, label }) => (
+                <span className="source-item" key={label}>
                   <Icon size={14} /> {label}
                 </span>
               ))}
@@ -381,13 +418,8 @@ export default function Home() {
 
           <form id="join" className="card action-card join-card" onSubmit={handleJoin} ref={joinSectionRef}>
             <div className="card-head">
-              <span className="card-icon teal">
-                <UsersIcon size={22} />
-              </span>
-              <div>
-                <h2>Join a room</h2>
-                <p>Got a room code or an invite link? You're one step away.</p>
-              </div>
+              <h2>Join a room</h2>
+              <p>Have a room code or an invite link? You're one step away.</p>
             </div>
 
             {joinError && (
@@ -425,14 +457,28 @@ export default function Home() {
             </label>
 
             <button type="submit" className="btn secondary big full">
-              Join room <ArrowRightIcon size={18} />
+              Join room <ArrowRightIcon size={17} />
             </button>
 
-            <div className="join-note">
-              <LockIcon size={16} />
+            <div className="join-live" role="status" aria-live="polite">
+              <span className={`dot-live ${onlineNow > 0 ? "" : "is-idle"}`} aria-hidden="true" />
               <span>
-                Rooms with a password will ask for it on the next screen. Invite links open the room
-                automatically.
+                {!presence.ready
+                  ? "Checking who's online…"
+                  : presence.online === 0
+                    ? "No one is online yet. Create a room and invite a friend."
+                    : `${presence.online} ${plural(presence.online, "person", "people")} online · ${
+                        presence.rooms === 0
+                          ? "no live rooms yet"
+                          : `${presence.rooms} live ${plural(presence.rooms, "room", "rooms")}`
+                      }`}
+              </span>
+            </div>
+
+            <div className="join-note">
+              <LockIcon size={15} />
+              <span>
+                Password-protected rooms ask for the password on the next screen. Invite links open the room directly.
               </span>
             </div>
           </form>
@@ -441,21 +487,16 @@ export default function Home() {
         {/* ---------- Features ---------- */}
         <section id="features" className="section container">
           <div className="section-head">
-            <span className="eyebrow">
-              <SparklesIcon size={15} />
-              Everything you need
-            </span>
-            <h2>
-              Built for <span className="grad-text">great watch parties</span>
-            </h2>
-            <p>Simple enough for a casual movie night, powerful enough for a full watch club.</p>
+            <span className="kicker">What's in the room</span>
+            <h2>Everything a watch party needs</h2>
+            <p>No plugins, no accounts and no downloads. Open a link in a browser and you are in the room.</p>
           </div>
 
           <div className="feature-grid">
             {FEATURES.map(({ icon: Icon, title, text }) => (
-              <article className="feature-card card" key={title}>
+              <article className="feature-card" key={title}>
                 <span className="feature-icon">
-                  <Icon size={22} />
+                  <Icon size={19} />
                 </span>
                 <h3>{title}</h3>
                 <p>{text}</p>
@@ -467,20 +508,14 @@ export default function Home() {
         {/* ---------- How it works ---------- */}
         <section id="how" className="section container">
           <div className="section-head">
-            <span className="eyebrow">
-              <ZapGlyph />
-              Three easy steps
-            </span>
-            <h2>How it works</h2>
-            <p>From "let's watch something" to pressing play together in under a minute.</p>
+            <span className="kicker">How it works</span>
+            <h2>Three steps to pressing play</h2>
+            <p>From opening this page to watching together takes about a minute.</p>
           </div>
           <div className="steps">
-            {STEPS.map(({ icon: Icon, title, text }, i) => (
-              <article className="step-card card" key={title}>
-                <span className="step-num">{i + 1}</span>
-                <span className="step-icon">
-                  <Icon size={22} />
-                </span>
+            {STEPS.map(({ title, text }, i) => (
+              <article className="step-card" key={title}>
+                <span className="step-num">0{i + 1}</span>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </article>
@@ -489,30 +524,34 @@ export default function Home() {
         </section>
 
         {/* ---------- CTA strip ---------- */}
-        <section className="container">
+        <section className="cta-section container">
           <div className="cta-strip">
             <div>
-              <h2>Ready for your next movie night?</h2>
-              <p>Create a room in seconds. No sign-ups, no downloads, no fuss.</p>
+              <h2>Your next movie night starts with one link</h2>
+              <p>No sign-up. Rooms, chat and uploads delete themselves after 24 hours of inactivity.</p>
             </div>
-            <button type="button" className="btn primary big" onClick={() => scrollTo(createSectionRef)}>
-              <ClapperIcon size={19} />
-              Create a room
-            </button>
+            <div className="cta-actions">
+              <span className="cta-presence">
+                <span className={`dot-live ${onlineNow > 0 ? "" : "is-idle"}`} aria-hidden="true" />
+                {onlineNow === null ? "Live" : `${onlineNow} online now`}
+              </span>
+              <button type="button" className="btn primary big" onClick={() => scrollTo(createSectionRef)}>
+                <ClapperIcon size={18} />
+                Create a room
+              </button>
+            </div>
           </div>
         </section>
       </main>
 
       <footer className="site-footer container">
         <div className="footer-brand">
-          <Logo size={30} />
-          <span className="brand-name">
-            Watch<span>Party</span>
-          </span>
+          <Logo size={24} />
+          <span className="brand-name">WatchParty</span>
         </div>
         <p className="footer-note">
           <ClockIcon size={15} />
-          Rooms, chat history and uploads are automatically deleted after 24 hours of inactivity.
+          Rooms, chat history and uploads are deleted after 24 hours of inactivity.
         </p>
         <p className="footer-meta">
           {server
@@ -521,13 +560,5 @@ export default function Home() {
         </p>
       </footer>
     </div>
-  );
-}
-
-function ZapGlyph() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
   );
 }

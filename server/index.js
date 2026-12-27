@@ -38,6 +38,7 @@ import {
   colorForUser,
   playbackPayload,
   usersList,
+  publicRoomPresence,
   roomSnapshot,
   systemMessage,
   pushMessage,
@@ -71,6 +72,76 @@ const io = new Server(server, {
   cors: { origin: true, methods: ["GET", "POST"] },
   maxHttpBufferSize: 100_000,
 });
+
+// ============================================================
+// Presence — who is online (site-wide counts + per-room roster)
+// ============================================================
+
+// socket.id -> { userId, name, color, roomCode, idle, lastSeen, connectedAt }
+const presence = new Map();
+let presenceBroadcastTimer = null;
+let lastPresenceKey = "";
+
+function presenceEntry(socket) {
+  let entry = presence.get(socket.id);
+  if (!entry) {
+    entry = {
+      userId: socket.data.userId || null,
+      name: null,
+      color: null,
+      roomCode: null,
+      idle: false,
+      lastSeen: Date.now(),
+      connectedAt: Date.now(),
+    };
+    presence.set(socket.id, entry);
+  }
+  return entry;
+}
+
+/** Site-wide presence: unique people connected, people in rooms, and live rooms. */
+function computePresence() {
+  const people = new Set();
+  const inRooms = new Set();
+  const liveRooms = new Set();
+  for (const [socketId, p] of presence) {
+    const key = p.userId ? `u:${p.userId}` : `s:${socketId}`;
+    people.add(key);
+    if (p.roomCode) {
+      inRooms.add(key);
+      liveRooms.add(p.roomCode);
+    }
+  }
+  return {
+    online: people.size,
+    inRooms: inRooms.size,
+    rooms: liveRooms.size,
+    updatedAt: Date.now(),
+  };
+}
+
+function broadcastPresence() {
+  const payload = computePresence();
+  const key = `${payload.online}:${payload.inRooms}:${payload.rooms}`;
+  if (key === lastPresenceKey) return;
+  lastPresenceKey = key;
+  io.emit("presence:updated", payload);
+}
+
+function schedulePresence() {
+  if (presenceBroadcastTimer) return;
+  presenceBroadcastTimer = setTimeout(() => {
+    presenceBroadcastTimer = null;
+    broadcastPresence();
+  }, 120);
+  presenceBroadcastTimer.unref?.();
+}
+
+/** Push the public roster to anyone watching a room (gate screen / invite page). */
+function emitRoomPresence(room) {
+  if (!room) return;
+  io.to(`watch:${room.code}`).emit("room:presence", publicRoomPresence(room));
+}
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "100kb" }));
@@ -111,11 +182,17 @@ app.get("/api/health", (req, res) => {
       name: "WatchParty",
       version: "2.0.0",
       rooms: rooms.size,
+      online: computePresence().online,
       uptime_sec: Math.round(process.uptime()),
       room_ttl_hours: Math.round(ROOM_TTL_MS / 3600000),
       max_upload_mb: MAX_UPLOAD_MB,
     },
   });
+});
+
+// Who is online right now (site-wide counts; per-room rosters travel over Socket.IO)
+app.get("/api/presence", (req, res) => {
+  res.json({ ok: true, data: computePresence() });
 });
 
 // Create a room
@@ -593,6 +670,7 @@ function broadcastUsers(room) {
     hostId: room.hostId,
     controlMode: room.controlMode,
   });
+  emitRoomPresence(room);
 }
 
 function leaveCurrentRoom(socket) {
@@ -601,6 +679,15 @@ function leaveCurrentRoom(socket) {
   const room = rooms.get(code);
   socket.data.roomCode = null;
   socket.leave(code);
+  const p = presence.get(socket.id);
+  if (p) {
+    p.roomCode = null;
+    p.name = null;
+    p.color = null;
+    p.idle = false;
+    p.lastSeen = Date.now();
+  }
+  schedulePresence();
   if (!room) return;
   revokeTokensForSocket(room, socket.id);
   const user = room.users.get(socket.id);
@@ -627,6 +714,70 @@ function leaveCurrentRoom(socket) {
 }
 
 io.on("connection", (socket) => {
+  // ---------- Presence ----------
+
+  presence.set(socket.id, {
+    userId: socket.data.userId || null,
+    name: null,
+    color: null,
+    roomCode: null,
+    idle: false,
+    lastSeen: Date.now(),
+    connectedAt: Date.now(),
+  });
+  schedulePresence();
+
+  // A page told us who is behind this socket (home page / lobby). Reply with the current counts.
+  socket.on("presence:hello", (payload, ack) => {
+    if (typeof payload === "function") {
+      ack = payload;
+      payload = null;
+    }
+    const reply = (data) => typeof ack === "function" && ack(data);
+    const p = presenceEntry(socket);
+    const uid = String(payload?.userId || "").slice(0, 80);
+    if (uid) p.userId = uid;
+    p.lastSeen = Date.now();
+    if (!p.roomCode) p.idle = Boolean(payload?.idle);
+    reply({ ok: true, data: computePresence() });
+    schedulePresence();
+  });
+
+  // Periodic heartbeat: keeps lastSeen fresh and reports whether the tab is hidden / idle.
+  socket.on("presence:heartbeat", (payload) => {
+    const p = presence.get(socket.id);
+    if (!p) return;
+    p.lastSeen = Date.now();
+    const idle = Boolean(payload?.idle);
+    if (p.roomCode) {
+      const room = rooms.get(p.roomCode);
+      const user = room?.users.get(socket.id);
+      if (user && Boolean(user.idle) !== idle) {
+        user.idle = idle;
+        broadcastUsers(room);
+      }
+    } else {
+      p.idle = idle;
+    }
+  });
+
+  // Watch a room's public roster before joining (gate screen).
+  socket.on("room:watch", (payload, ack) => {
+    const reply = (data) => typeof ack === "function" && ack(data);
+    const code = normalizeCode(payload?.code);
+    const room = rooms.get(code);
+    if (!room) return reply({ ok: false, error: "Room not found." });
+    socket.join(`watch:${code}`);
+    reply({ ok: true, data: publicRoomPresence(room) });
+  });
+
+  socket.on("room:unwatch", (payload) => {
+    const code = normalizeCode(payload?.code);
+    if (code) socket.leave(`watch:${code}`);
+  });
+
+  // ---------- Room ----------
+
   socket.on("room:join", (payload, ack) => {
     const reply = (data) => typeof ack === "function" && ack(data);
     try {
@@ -651,11 +802,27 @@ io.on("connection", (socket) => {
         room.users.delete(socket.id);
       }
 
-      const user = { id: userId, name, color: colorForUser(userId), buffering: false };
+      const user = {
+        id: userId,
+        name,
+        color: colorForUser(userId),
+        buffering: false,
+        idle: false,
+        since: Date.now(),
+      };
       room.users.set(socket.id, user);
       socket.join(code);
       socket.data.roomCode = code;
       socket.data.userId = userId;
+
+      const p = presenceEntry(socket);
+      p.userId = userId;
+      p.name = name;
+      p.color = user.color;
+      p.roomCode = code;
+      p.idle = false;
+      p.lastSeen = Date.now();
+      schedulePresence();
 
       const hostHere = [...room.users.values()].some((u) => u.id === room.hostId);
       if (!room.hostId || !hostHere) room.hostId = userId;
@@ -908,6 +1075,8 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     leaveCurrentRoom(socket);
+    presence.delete(socket.id);
+    schedulePresence();
   });
 });
 

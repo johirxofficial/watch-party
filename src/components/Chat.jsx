@@ -48,7 +48,7 @@ export default function Chat({ messages, you, onSend, onReact, onFloatingReactio
               <ChatIcon size={26} />
             </span>
             <strong>No messages yet</strong>
-            <p>Say hi and get the conversation started while the video loads.</p>
+            <p>Say hello while the video loads. Messages appear here for everyone in the room.</p>
           </div>
         )}
 
@@ -65,12 +65,12 @@ export default function Chat({ messages, you, onSend, onReact, onFloatingReactio
           const entries = Object.entries(reactions).filter(([, users]) => users?.length);
           return (
             <div key={m.id} className={`msg ${mine ? "mine" : ""}`}>
-              <div className="msg-avatar" style={{ background: m.color || "#7c6cff" }}>
+              <div className="msg-avatar" style={{ background: m.color || "#b9a7f0" }}>
                 {(m.name || "?").trim().charAt(0).toUpperCase()}
               </div>
               <div className="msg-body">
                 <div className="msg-meta">
-                  <span className="msg-name" style={{ color: m.color || "#c4b5fd" }}>
+                  <span className="msg-name" style={{ color: m.color || "#f2a65a" }}>
                     {m.name}
                     {mine ? " (you)" : ""}
                   </span>

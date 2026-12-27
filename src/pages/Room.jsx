@@ -5,6 +5,7 @@ import Player from "../components/Player.jsx";
 import Chat from "../components/Chat.jsx";
 import MediaPicker from "../components/MediaPicker.jsx";
 import { copyText, getUserId } from "../lib/format.js";
+import { usePresenceHeartbeat } from "../hooks/usePresence.js";
 import {
   Logo,
   UsersIcon,
@@ -14,7 +15,6 @@ import {
   CopyIcon,
   ClockIcon,
   LockIcon,
-  LogInIcon,
   FilmIcon,
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -25,6 +25,8 @@ import {
   ChevronDownIcon,
 } from "../components/Icons.jsx";
 
+const FALLBACK_COLOR = "#b9a7f0";
+
 function savedName() {
   try {
     return localStorage.getItem("wp-name") || "";
@@ -33,10 +35,21 @@ function savedName() {
   }
 }
 
+function statusOf(u) {
+  if (u?.status) return u.status;
+  if (u?.buffering) return "buffering";
+  return "online";
+}
+
+const STATUS_LABEL = { online: "online", away: "away", buffering: "buffering" };
+
 export default function Room() {
   const { code: rawCode } = useParams();
   const code = (rawCode || "").toUpperCase();
   const location = useLocation();
+
+  // Reports this tab's presence (online / away) and keeps the server's lastSeen fresh.
+  usePresenceHeartbeat();
 
   const userIdRef = useRef(null);
   if (!userIdRef.current) userIdRef.current = getUserId();
@@ -55,6 +68,7 @@ export default function Room() {
   /* ---------------- join gate state ---------------- */
 
   const [roomInfo, setRoomInfo] = useState({ loading: true, exists: null });
+  const [gatePresence, setGatePresence] = useState(null);
   const [name, setName] = useState(() => location.state?.name || savedName());
   const [password, setPassword] = useState(initialPassRef.current);
   const [needPassword, setNeedPassword] = useState(false);
@@ -139,6 +153,38 @@ export default function Room() {
     };
   }, [code]);
 
+  /* ---------------- watch the room's public presence while at the gate ---------------- */
+
+  useEffect(() => {
+    if (phase === "joined" || roomInfo.loading || roomInfo.exists !== true) return;
+    let alive = true;
+
+    const watch = () => {
+      socket.emit("room:watch", { code }, (res) => {
+        if (alive && res?.ok && res.data) setGatePresence(res.data);
+      });
+    };
+    const onPresence = (payload) => {
+      if (alive && payload && payload.code === code) setGatePresence(payload);
+    };
+
+    socket.on("room:presence", onPresence);
+    if (socket.connected) watch();
+    else {
+      socket.connect();
+      socket.once("connect", watch);
+    }
+
+    return () => {
+      alive = false;
+      socket.off("room:presence", onPresence);
+      socket.off("connect", watch);
+      try {
+        socket.emit("room:unwatch", { code });
+      } catch {}
+    };
+  }, [phase, roomInfo.loading, roomInfo.exists, code]);
+
   /* ---------------- server limits (upload size) ---------------- */
 
   useEffect(() => {
@@ -179,6 +225,7 @@ export default function Room() {
             if (pass) sessionStorage.setItem(`wp-pass-${code}`, pass);
           } catch {}
           setNeedPassword(false);
+          setGatePresence(null);
           setYou(res.you);
           setMovie(res.state.movie || null);
           setSync(res.state.playback || null);
@@ -364,104 +411,158 @@ export default function Room() {
   async function handleCopyInvite() {
     const link = `${window.location.origin}/room/${code}`;
     const ok = await copyText(link);
-    showToast(ok ? "Invite link copied — send it to your friends" : `Couldn't copy automatically. Link: ${link}`, ok ? "success" : "error");
+    showToast(
+      ok ? "Invite link copied — send it to your friends" : `Couldn't copy automatically. Link: ${link}`,
+      ok ? "success" : "error"
+    );
   }
 
   /* ---------------- gate screen ---------------- */
 
   if (phase !== "joined") {
+    const waitingInRoom = gatePresence && gatePresence.online > 0;
     return (
       <div className="room-gate">
-        <div className="home-glow glow-a" aria-hidden="true" />
-        <div className="home-glow glow-b" aria-hidden="true" />
-        <div className="gate-card card">
+        <div className="gate-wrap">
           <Link to="/" className="brand gate-brand">
-            <Logo size={34} />
-            <span className="brand-name">
-              Watch<span>Party</span>
-            </span>
+            <Logo size={30} />
+            <span className="brand-name">WatchParty</span>
           </Link>
 
-          <div className="gate-icon">
-            <LogInIcon size={24} />
-          </div>
-          <h1 className="gate-title">
-            Joining room <span className="code-chip static">{code}</span>
-          </h1>
+          <div className="gate-card card">
+            <h1 className="gate-title">
+              Join room <span className="code-chip static">{code}</span>
+            </h1>
 
-          {roomInfo.loading ? (
-            <div className="gate-loading">
-              <Spinner size={22} />
-              <span>Checking the room…</span>
-            </div>
-          ) : roomInfo.exists === false ? (
-            <>
-              <div className="alert error" role="alert">
-                <AlertCircleIcon size={18} />
-                <span>{roomInfo.error}</span>
+            {!roomInfo.loading && roomInfo.exists === true && (
+              <div className="gate-live" role="status" aria-live="polite">
+                {gatePresence ? (
+                  waitingInRoom ? (
+                    <>
+                      <div className="gate-live-head">
+                        <span className="dot-live" aria-hidden="true" />
+                        <span>
+                          <b>{gatePresence.online}</b>{" "}
+                          {gatePresence.online === 1 ? "person is" : "people are"} in this room
+                        </span>
+                        <span className="gate-live-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span>{gatePresence.active} active now</span>
+                      </div>
+                      {gatePresence.users.length > 0 ? (
+                        <ul className="gate-people">
+                          {gatePresence.users.slice(0, 6).map((u, i) => (
+                            <li key={`${u.name}-${i}`} title={`${u.name}${u.isHost ? " (host)" : ""} — ${u.status}`}>
+                              <span className="gate-avatar" style={{ background: u.color || FALLBACK_COLOR }}>
+                                {(u.name || "?").trim().charAt(0).toUpperCase()}
+                              </span>
+                              <span className="gate-pname">
+                                {u.name}
+                                {u.isHost ? " · host" : ""}
+                              </span>
+                              <span className={`status-dot ${u.status}`} aria-hidden="true" />
+                            </li>
+                          ))}
+                          {gatePresence.online > 6 && (
+                            <li className="gate-more">+{gatePresence.online - 6} more</li>
+                          )}
+                        </ul>
+                      ) : (
+                        <span className="gate-live-note">
+                          Names are hidden because this room has a password.
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <div className="gate-live-head">
+                      <span className="dot-live is-idle" aria-hidden="true" />
+                      <span>No one is in this room yet — be the first</span>
+                    </div>
+                  )
+                ) : (
+                  <div className="gate-live-head">
+                    <Spinner size={13} />
+                    <span>Checking who's in the room…</span>
+                  </div>
+                )}
               </div>
-              <Link to="/" className="btn primary big full">
-                <ArrowLeftIcon size={18} /> Back to home
-              </Link>
-            </>
-          ) : phase === "joining" ? (
-            <div className="gate-loading">
-              <Spinner size={24} />
-              <span>Taking you into the room…</span>
-            </div>
-          ) : (
-            <form onSubmit={handleJoinSubmit} className="gate-form">
-              {roomInfo?.movie?.name && (
-                <div className="gate-movie">
-                  <FilmIcon size={16} />
-                  <span>
-                    Now showing: <b>{roomInfo.movie.name}</b>
-                  </span>
-                </div>
-              )}
-              {errorMsg && (
+            )}
+
+            {roomInfo.loading ? (
+              <div className="gate-loading">
+                <Spinner size={20} />
+                <span>Checking the room…</span>
+              </div>
+            ) : roomInfo.exists === false ? (
+              <>
                 <div className="alert error" role="alert">
                   <AlertCircleIcon size={18} />
-                  <span>{errorMsg}</span>
+                  <span>{roomInfo.error}</span>
                 </div>
-              )}
+                <Link to="/" className="btn primary big full">
+                  <ArrowLeftIcon size={18} /> Back to home
+                </Link>
+              </>
+            ) : phase === "joining" ? (
+              <div className="gate-loading">
+                <Spinner size={20} />
+                <span>Taking you into the room…</span>
+              </div>
+            ) : (
+              <form onSubmit={handleJoinSubmit} className="gate-form">
+                {roomInfo?.movie?.name && (
+                  <div className="gate-movie">
+                    <FilmIcon size={16} />
+                    <span>
+                      Now showing: <b>{roomInfo.movie.name}</b>
+                    </span>
+                  </div>
+                )}
+                {errorMsg && (
+                  <div className="alert error" role="alert">
+                    <AlertCircleIcon size={18} />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
 
-              <label className="field">
-                <span className="field-label">Your name</span>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Alex"
-                  maxLength={30}
-                  autoComplete="off"
-                  autoFocus
-                />
-              </label>
-
-              {(needPassword || password || roomInfo?.hasPassword) && (
                 <label className="field">
-                  <span className="field-label">
-                    Room password <LockIcon size={13} />
-                  </span>
+                  <span className="field-label">Your name</span>
                   <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter the room password"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Alex"
+                    maxLength={30}
                     autoComplete="off"
+                    autoFocus
                   />
                 </label>
-              )}
 
-              <button type="submit" className="btn primary big full">
-                Join room <ArrowRightIcon size={18} />
-              </button>
-            </form>
-          )}
+                {(needPassword || password || roomInfo?.hasPassword) && (
+                  <label className="field">
+                    <span className="field-label">
+                      Room password <LockIcon size={13} />
+                    </span>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter the room password"
+                      autoComplete="off"
+                    />
+                  </label>
+                )}
 
-          <Link to="/" className="back-link">
-            <ArrowLeftIcon size={15} /> Back to home
-          </Link>
+                <button type="submit" className="btn primary big full">
+                  Join room <ArrowRightIcon size={17} />
+                </button>
+              </form>
+            )}
+
+            <Link to="/" className="back-link">
+              <ArrowLeftIcon size={15} /> Back to home
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -469,21 +570,30 @@ export default function Room() {
 
   /* ---------------- main room ---------------- */
 
+  const activeCount = users.filter((u) => statusOf(u) === "online").length;
+  const awayCount = users.filter((u) => statusOf(u) === "away").length;
+  const bufferingCount = users.filter((u) => statusOf(u) === "buffering").length;
+  const presenceSummary = [
+    `${activeCount} active`,
+    awayCount ? `${awayCount} away` : "",
+    bufferingCount ? `${bufferingCount} buffering` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="room-page">
       <header className="room-top">
         <div className="room-top-inner">
           <Link to="/" className="brand room-brand" title="Back to home">
-            <Logo size={32} />
-            <span className="brand-name hide-sm">
-              Watch<span>Party</span>
-            </span>
+            <Logo size={28} />
+            <span className="brand-name hide-sm">WatchParty</span>
           </Link>
 
           <button type="button" className="code-chip tap" onClick={handleCopyInvite} title="Copy invite link">
-            <span className="code-label">Room</span>
+            <span className="code-label hide-xs">Room</span>
             <b>{code}</b>
-            <CopyIcon size={14} />
+            <CopyIcon size={13} />
           </button>
 
           <button type="button" className="btn ghost small hide-md" onClick={handleCopyInvite}>
@@ -492,10 +602,14 @@ export default function Room() {
 
           <span
             className={`conn-pill ${connected ? "on" : "off"}`}
-            title={connected ? "Connected — everything is live" : "Connection lost — reconnecting…"}
+            title={
+              connected
+                ? `Connected — ${users.length} ${users.length === 1 ? "person" : "people"} in the room right now`
+                : "Connection lost — reconnecting…"
+            }
           >
-            {connected ? <span className="conn-dot" /> : <Spinner size={13} />}
-            <span className="hide-xs">{connected ? "Live" : "Reconnecting…"}</span>
+            {connected ? <span className="conn-dot" aria-hidden="true" /> : <Spinner size={12} />}
+            <span className="hide-xs">{connected ? `Live · ${users.length}` : "Reconnecting…"}</span>
           </span>
 
           <div className="spacer" />
@@ -551,12 +665,15 @@ export default function Room() {
             onOpenPicker={openPicker}
           />
 
-          <section className="members-bar card" aria-label="People in this room">
+          <section className="members-bar card" aria-label="Who's online">
             <div className="members-head">
-              <span className="members-title">
-                <UsersIcon size={16} /> Watching now
-                <span className="count">{users.length}</span>
-              </span>
+              <div className="members-heading">
+                <span className="members-title">
+                  <UsersIcon size={16} /> Who's online
+                  <span className="count">{users.length}</span>
+                </span>
+                <span className="members-summary">{presenceSummary}</span>
+              </div>
               <span className="room-ttl" title="Inactive rooms are removed automatically to keep the server clean">
                 <ClockIcon size={14} />
                 Deleted {ttlHours}h after last activity
@@ -567,6 +684,7 @@ export default function Room() {
               {users.map((u) => {
                 const self = u.id === you?.id;
                 const canPromote = isHost && !self && !u.isHost;
+                const status = statusOf(u);
                 return (
                   <button
                     key={u.id}
@@ -579,24 +697,35 @@ export default function Room() {
                         ? `${u.name} — host`
                         : canPromote
                           ? `Click to make ${u.name} the host`
-                          : u.buffering
+                          : status === "buffering"
                             ? `${u.name} is buffering…`
-                            : u.name
+                            : status === "away"
+                              ? `${u.name} is away`
+                              : `${u.name} is online`
                     }
                   >
-                    <span className="member-avatar" style={{ background: u.color || "#7c6cff" }}>
+                    <span className="member-avatar" style={{ background: u.color || FALLBACK_COLOR }}>
                       {(u.name || "?").trim().charAt(0).toUpperCase()}
                     </span>
-                    <span className="member-name">
-                      {u.name}
-                      {self && <em>you</em>}
-                    </span>
-                    {u.isHost && (
-                      <span className="member-crown" title="Host">
-                        <CrownIcon size={14} />
+                    <span className="member-text">
+                      <span className="member-name">
+                        {u.name}
+                        {self && <em>you</em>}
+                        {u.isHost && (
+                          <span className="member-crown" title="Host">
+                            <CrownIcon size={13} />
+                          </span>
+                        )}
                       </span>
-                    )}
-                    {u.buffering && <Spinner size={13} className="member-buffer" />}
+                      <span className="member-status">
+                        {status === "buffering" ? (
+                          <Spinner size={11} className="member-buffer" />
+                        ) : (
+                          <span className={`status-dot ${status}`} aria-hidden="true" />
+                        )}
+                        {STATUS_LABEL[status] || "online"}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
@@ -604,7 +733,7 @@ export default function Room() {
 
             {isHost && users.length > 1 && (
               <p className="members-hint">
-                <InfoIcon size={14} /> You're the host — click any member to make them the host.
+                <InfoIcon size={14} /> You're the host. Click a member to pass them the host role.
               </p>
             )}
           </section>

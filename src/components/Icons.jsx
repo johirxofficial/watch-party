@@ -1,7 +1,7 @@
-// Hand-drawn SVG icon set (Lucide-style strokes). No emoji glyphs are used in the UI —
-// the only emoji in the app are the reaction emojis users send to each other.
+// Line icon set (Lucide-style geometry, one 16/18px grid, 1.5 stroke).
+// Emoji never appear as icons — the only emoji in the app are reactions people send.
 
-function Svg({ size = 20, strokeWidth = 1.9, className = "", children, ...rest }) {
+function Svg({ size = 18, strokeWidth = 1.5, className = "", children, ...rest }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -219,16 +219,6 @@ export const GlobeIcon = (p) => (
   </Svg>
 );
 
-export const SparklesIcon = (p) => (
-  <Svg {...p}>
-    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-    <path d="M5 3v4" />
-    <path d="M19 17v4" />
-    <path d="M3 5h4" />
-    <path d="M17 19h4" />
-  </Svg>
-);
-
 export const ArrowRightIcon = (p) => (
   <Svg {...p}>
     <line x1="5" y1="12" x2="19" y2="12" />
@@ -246,6 +236,12 @@ export const ArrowLeftIcon = (p) => (
 export const ChevronDownIcon = (p) => (
   <Svg {...p}>
     <polyline points="6 9 12 15 18 9" />
+  </Svg>
+);
+
+export const ChevronRightIcon = (p) => (
+  <Svg {...p}>
+    <polyline points="9 18 15 12 9 6" />
   </Svg>
 );
 
@@ -298,13 +294,6 @@ export const WifiOffIcon = (p) => (
     <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
     <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
     <line x1="12" y1="20" x2="12.01" y2="20" />
-  </Svg>
-);
-
-export const PlusIcon = (p) => (
-  <Svg {...p}>
-    <path d="M12 5v14" />
-    <path d="M5 12h14" />
   </Svg>
 );
 
@@ -388,13 +377,29 @@ export const RadioIcon = (p) => (
   </Svg>
 );
 
-/** Brand mark — gradient rounded square with a play glyph */
-export function Logo({ size = 36 }) {
+export const MenuIcon = (p) => (
+  <Svg {...p}>
+    <line x1="4" y1="7" x2="20" y2="7" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="17" x2="20" y2="17" />
+  </Svg>
+);
+
+/**
+ * Brand mark: a flat film frame with a play cut-out and one lamp dot that stands
+ * for "people are here right now". The dot is the product's presence signature.
+ */
+export function Logo({ size = 28, className = "" }) {
   return (
-    <span className="logo-mark" style={{ width: size, height: size, borderRadius: size * 0.3 }} aria-hidden="true">
-      <svg width={size * 0.52} height={size * 0.52} viewBox="0 0 24 24" fill="none">
-        <path d="M7 4.8v14.4a1.4 1.4 0 0 0 2.13 1.2l11.5-7.2a1.4 1.4 0 0 0 0-2.4L9.13 3.6A1.4 1.4 0 0 0 7 4.8z" fill="#fff" />
+    <span className={`logo-mark ${className}`.trim()} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width={size} height={size} fill="none">
+        <rect x="2.5" y="5" width="19" height="14" rx="4" fill="currentColor" />
+        <path
+          d="M10.1 8.9v6.2a.8.8 0 0 0 1.22.68l5.05-3.1a.8.8 0 0 0 0-1.36l-5.05-3.1a.8.8 0 0 0-1.22.68z"
+          fill="var(--logo-cut, #0b0d12)"
+        />
       </svg>
+      <span className="logo-lamp" />
     </span>
   );
 }
@@ -409,8 +414,8 @@ export function Spinner({ size = 20, className = "" }) {
       fill="none"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2.6" />
-      <path d="M21.5 12a9.5 9.5 0 0 0-9.5-9.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2.4" />
+      <path d="M21.5 12a9.5 9.5 0 0 0-9.5-9.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   );
 }

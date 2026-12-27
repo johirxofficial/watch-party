@@ -1094,16 +1094,12 @@ export default function Player({
       {!movie ? (
         <div className="player-empty">
           <div className="empty-art">
-            <span className="empty-art-ring ring-1" />
-            <span className="empty-art-ring ring-2" />
-            <span className="empty-art-icon">
-              <FilmIcon size={34} />
-            </span>
+            <FilmIcon size={28} />
           </div>
           <h3>No video yet</h3>
           <p>
             {canControl
-              ? "Paste a YouTube, Google Drive, MP4 or HLS link — or upload a video from your device."
+              ? "Paste a YouTube, Google Drive, MP4 or HLS link, or upload a video from your device."
               : "Waiting for the host to add a video. It will appear here automatically."}
           </p>
           {canControl ? (

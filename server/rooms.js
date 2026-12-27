@@ -15,9 +15,11 @@ export const UPLOADS_DIR = path.join(ROOT_DIR, "uploads");
 export const MAX_MESSAGES = 200;
 export const ROOM_TTL_MS = Math.max(1, Number(process.env.ROOM_TTL_HOURS) || 24) * 60 * 60 * 1000;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no O/0/I/1 to avoid confusion
+// Warm, projection-friendly identity colors. Each one reads at 4.5:1 or better
+// as text on the dark surfaces, and takes dark ink text when used as an avatar fill.
 export const COLORS = [
-  "#f472b6", "#60a5fa", "#34d399", "#fbbf24", "#a78bfa",
-  "#fb7185", "#22d3ee", "#fb923c", "#4ade80", "#e879f9",
+  "#f2a65a", "#7fc8b0", "#8fb8f2", "#f0908a", "#d9b36c",
+  "#b9a7f0", "#6cc6d6", "#e9a0b4", "#a8cf7e", "#e6b07a",
 ];
 
 /** @type {Map<string, any>} */
@@ -119,6 +121,13 @@ export function playbackPayload(room) {
   return { ...room.playback, serverTime: Date.now() };
 }
 
+/** Presence status for a room member: buffering > away (idle/hidden tab) > online. */
+export function userStatus(user) {
+  if (user.buffering) return "buffering";
+  if (user.idle) return "away";
+  return "online";
+}
+
 export function usersList(room) {
   return [...room.users.values()].map((u) => ({
     id: u.id,
@@ -126,7 +135,27 @@ export function usersList(room) {
     color: u.color,
     isHost: u.id === room.hostId,
     buffering: Boolean(u.buffering),
+    idle: Boolean(u.idle),
+    status: userStatus(u),
+    since: u.since || null,
   }));
+}
+
+/**
+ * Public-safe presence for people watching a room before joining (gate screen,
+ * roster on the invite page). Names are hidden for password-protected rooms.
+ */
+export function publicRoomPresence(room) {
+  const users = usersList(room);
+  return {
+    code: room.code,
+    online: users.length,
+    active: users.filter((u) => u.status === "online").length,
+    hasPassword: Boolean(room.passwordHash),
+    users: room.passwordHash
+      ? []
+      : users.map((u) => ({ name: u.name, color: u.color, isHost: u.isHost, status: u.status })),
+  };
 }
 
 export function roomSnapshot(room) {

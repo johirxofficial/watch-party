@@ -1,0 +1,32 @@
+{
+  "name": "watch-party",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Watch Party – Google Drive-এর পাবলিক মুভি একসাথে দেখুন (সিঙ্ক প্লেয়ার + চ্যাট)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c blue,magenta \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "tunnel": "cloudflared tunnel --url http://localhost:3001",
+    "smoke": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "vite": "^6.0.7"
+  }
+}
